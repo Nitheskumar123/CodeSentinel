@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeSentinel — Kubernetes AI Operations Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111827;
+      --panel-2: #161f30;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 28px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #0b0f17;
+      font-size: 16px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b0f17;
+      border: none;
+    }
+    button.primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 28px 60px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 6px 0 4px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 16px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .incident-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge.open { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .badge.resolved { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.repo { background: rgba(56,189,248,0.15); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .badge.route { background: rgba(129,140,248,0.15); color: #c7d2fe; border: 1px solid rgba(129,140,248,0.4); }
+    .badge.conf-high { background: rgba(34,197,94,0.15); color: #86efac; }
+    .badge.conf-medium { background: rgba(245,158,11,0.15); color: #fcd34d; }
+    .badge.conf-low { background: rgba(156,163,175,0.15); color: #d1d5db; }
+    .exc-title {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: #fca5a5;
+      margin: 6px 0 4px;
+      word-break: break-word;
+    }
+    .meta-line {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .flow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .flow-arrow { color: var(--accent); font-weight: 700; }
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 900px) {
+      .analysis-grid { grid-template-columns: 1fr; }
+    }
+    .box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .box h4 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+    .box p {
+      margin: 0;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre.before { border-left: 3px solid var(--red); }
+    pre.after { border-left: 3px solid var(--green); }
+    .log-box {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      max-height: 380px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+    .log-line.err { color: #fca5a5; background: rgba(239,68,68,0.08); }
+    .log-line.warn { color: #fcd34d; }
+    .log-line.info { color: #cbd5e1; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+    .chat-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .chat-box input {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .chat-box input:focus { outline: none; border-color: var(--accent); }
+    details summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <div class="brand-icon">CS</div>
+      <div>
+        <h1>CodeSentinel AI Operations</h1>
+        <p>Kubernetes 2-Minute Log Cron &rarr; Master Router &rarr; Sub-Agent Code Fix Engine</p>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="pill" id="k8s-pill"><span class="dot" id="k8s-dot"></span><span id="k8s-text">Connecting K8s...</span></span>
+      <span class="pill" id="cron-pill"><span class="dot ok" id="cron-dot"></span><span id="cron-text">Cron: 120s</span></span>
+      <button id="toggle-cron-btn" onclick="toggleCron()">Pause Cron</button>
+      <button class="primary" id="scan-btn" onclick="triggerScan()">Scan &amp; Analyze Now</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Kubernetes Pods</div>
+        <div class="kpi-val" id="kpi-pods">-</div>
+        <div class="kpi-sub" id="kpi-pods-sub">Namespace: codesentinel</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Open Error Incidents</div>
+        <div class="kpi-val" id="kpi-open">-</div>
+        <div class="kpi-sub" id="kpi-resolved">0 resolved</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Last Cron Scan</div>
+        <div class="kpi-val" id="kpi-lines">-</div>
+        <div class="kpi-sub" id="kpi-scan-sub">Waiting for first scan...</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Active Sub-Agents</div>
+        <div class="kpi-val" id="kpi-agents">-</div>
+        <div class="kpi-sub" id="kpi-agents-sub">Loading memory status...</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('incidents', this)">Incidents &amp; AI Solutions</button>
+      <button class="tab" onclick="switchTab('logs', this)">Pods &amp; Parsed Logs</button>
+      <button class="tab" onclick="switchTab('runs', this)">2-Min Cron History</button>
+      <button class="tab" onclick="switchTab('chat', this)">Ask Master Agent</button>
+    </div>
+
+    <section id="tab-incidents" class="tab-pane active">
+      <div id="incidents-list"></div>
+    </section>
+
+    <section id="tab-logs" class="tab-pane">
+      <div class="card">
+        <h3 style="margin-top:0">Live Kubernetes Pods</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Pod</th><th>Repo Label</th><th>Phase</th><th>Ready</th><th>Restarts</th><th>Pod IP</th><th>Image</th>
+              </tr>
+            </thead>
+            <tbody id="pods-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="logs-list"></div>
+    </section>
+
+    <section id="tab-runs" class="tab-pane">
+      <div class="card" style="overflow-x:auto">
+        <h3 style="margin-top:0">Scheduled &amp; Manual Log Scan Runs</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Run #</th><th>Trigger</th><th>Started</th><th>Pods</th><th>Lines Parsed</th><th>Errors Found</th><th>AI Analyses</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-chat" class="tab-pane">
+      <div class="card">
+        <h3 style="margin-top:0">Ask Master Agent</h3>
+        <p style="font-size:13px;color:var(--muted);margin-top:0">Ask any question about your microservices or detected errors. Master Agent routes to the right sub-agent(s) automatically.</p>
+        <div class="chat-box">
+          <input id="chat-input" type="text" placeholder="e.g. Why is /payments/999/installment failing with division by zero?" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="primary" id="chat-btn" onclick="sendChat()">Ask</button>
+        </div>
+        <div id="chat-output"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let cronEnabled = true;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    async function refreshAll() {
+      try {
+        const [ov, podsRes, logsRes, incRes, runsRes] = await Promise.all([
+          fetch('/api/overview').then(r => r.json()),
+          fetch('/api/pods').then(r => r.json()),
+          fetch('/api/logs').then(r => r.json()),
+          fetch('/api/incidents').then(r => r.json()),
+          fetch('/api/runs').then(r => r.json()),
+        ]);
+        renderOverview(ov);
+        renderPods(podsRes.pods || []);
+        renderLogs(logsRes.snapshots || []);
+        renderIncidents(incRes.incidents || []);
+        renderRuns(runsRes.runs || []);
+      } catch (e) {
+        console.error('Refresh error', e);
+      }
+    }
+
+    function renderOverview(ov) {
+      const k8s = ov.k8s;
+      const dot = document.getElementById('k8s-dot');
+      const ktext = document.getElementById('k8s-text');
+      dot.className = 'dot ' + (k8s.connected ? 'ok' : 'err');
+      ktext.textContent = k8s.connected ? `K8s Connected (${k8s.namespace})` : `K8s Error`;
+
+      const sched = ov.scheduler;
+      cronEnabled = sched.enabled;
+      document.getElementById('cron-dot').className = 'dot ' + (sched.is_scanning ? 'warn' : (sched.enabled ? 'ok' : ''));
+      document.getElementById('cron-text').textContent = sched.is_scanning
+        ? 'Scanning pods...'
+        : (sched.enabled ? `Next cron: ${sched.next_run_in_seconds}s` : 'Cron paused');
+      document.getElementById('toggle-cron-btn').textContent = sched.enabled ? 'Pause Cron' : 'Resume Cron';
+
+      document.getElementById('kpi-pods').textContent = `${k8s.ready_pods} / ${k8s.pod_count}`;
+      document.getElementById('kpi-pods-sub').textContent = `Namespace: ${k8s.namespace}`;
+
+      document.getElementById('kpi-open').textContent = ov.counts.open_incidents;
+      document.getElementById('kpi-open').style.color = ov.counts.open_incidents > 0 ? '#fca5a5' : '#86efac';
+      document.getElementById('kpi-resolved').textContent = `${ov.counts.resolved_incidents} resolved (${ov.counts.total_incidents} total)`;
+
+      const lr = ov.counts.last_run;
+      if (lr) {
+        document.getElementById('kpi-lines').textContent = `${lr.log_lines_parsed} lines`;
+        document.getElementById('kpi-scan-sub').textContent = `Run #${lr.id} (${lr.trigger_type}) • ${lr.errors_found} errors • ${lr.analyses_completed} analyzed`;
+      }
+
+      const agents = ov.agents || [];
+      document.getElementById('kpi-agents').textContent = agents.length;
+      document.getElementById('kpi-agents-sub').textContent = agents.map(a => `${a.name} (${a.chunks || 0} chunks)`).join(' • ');
+    }
+
+    function renderPods(pods) {
+      const tb = document.getElementById('pods-tbody');
+      if (!pods.length) {
+        tb.innerHTML = '<tr><td colspan="7" class="empty">No pods found in namespace.</td></tr>';
+        return;
+      }
+      tb.innerHTML = pods.map(p => `
+        <tr>
+          <td style="font-family:var(--mono)">${esc(p.name)}</td>
+          <td><span class="badge repo">${esc(p.repo_label || '-')}</span></td>
+          <td>${esc(p.phase)}</td>
+          <td>${p.ready ? '<span style="color:var(--green)">Ready</span>' : '<span style="color:var(--amber)">Not Ready</span>'}</td>
+          <td>${p.restarts}</td>
+          <td style="font-family:var(--mono)">${esc(p.pod_ip)}</td>
+          <td style="font-family:var(--mono);font-size:12px">${esc((p.images || []).join(', '))}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderLogs(snaps) {
+      const el = document.getElementById('logs-list');
+      if (!snaps.length) {
+        el.innerHTML = '<div class="card empty">No log snapshots captured yet. Click "Scan & Analyze Now" or wait for the 2-minute cron.</div>';
+        return;
+      }
+      el.innerHTML = snaps.map(s => {
+        const lines = (s.raw_text || '').split('\n').map(line => {
+          const cls = /\b(ERROR|FATAL)\b|Exception|^\s+at\s+/.test(line) ? 'err' : (/\bWARN\b/.test(line) ? 'warn' : 'info');
+          return `<div class="log-line ${cls}">${esc(line)}</div>`;
+        }).join('');
+        return `
+          <div class="card">
+            <div class="incident-head" style="margin-bottom:8px">
+              <div>
+                <strong style="font-family:var(--mono)">${esc(s.pod)}</strong>
+                <span class="badge repo" style="margin-left:8px">${esc(s.repo_label || 'unknown')}</span>
+              </div>
+              <div class="meta-line">${s.line_count} lines &bull; ${s.error_count} errors &bull; captured ${esc(s.captured_at)}</div>
+            </div>
+            <div class="log-box">${lines}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderIncidents(items) {
+      const el = document.getElementById('incidents-list');
+      if (!items.length) {
+        el.innerHTML = '<div class="card empty">No errors detected in Kubernetes pod logs yet. Everything looks healthy!</div>';
+        return;
+      }
+      el.innerHTML = items.map(it => {
+        const a = it.analysis;
+        const confClass = a ? ('conf-' + (a.confidence || 'low')) : 'conf-low';
+        return `
+          <div class="card">
+            <div class="incident-head">
+              <div>
+                <div class="badges">
+                  <span class="badge ${it.status === 'open' ? 'open' : 'resolved'}">${esc(it.status)}</span>
+                  <span class="badge repo">${esc(it.repo || 'unmapped')}</span>
+                  <span class="badge route">routed via: ${esc(it.route_method || '-')}</span>
+                  <span class="badge conf-medium">${it.count}x occurrences</span>
+                  ${a ? `<span class="badge ${confClass}">confidence: ${esc(a.confidence)}</span>` : ''}
+                </div>
+                <div class="exc-title">${esc(it.exception || 'Application Error')}: ${esc(it.message || '(no message)')}</div>
+                <div class="meta-line">Pod: ${esc((it.pods || [it.pod]).join(', '))} &bull; Top Frame: ${esc(it.top_frame || 'n/a')} &bull; Last Seen: ${esc(it.last_seen || it.updated_at)}</div>
+              </div>
+              ${it.status === 'open' ? `<button onclick="resolveIncident(${it.id})">Mark Resolved</button>` : ''}
+            </div>
+
+            <div class="flow-bar">
+              <span>K8s Pod (<code>${esc(it.pod)}</code>)</span>
+              <span class="flow-arrow">&rarr;</span>
+              <span>Log Parser (<code>${esc(it.fingerprint)}</code>)</span>
+              <span class="flow-arrow">&rarr;</span>
+              <span>Master Router (<code>${esc(it.route_method)}</code>)</span>
+              <span class="flow-arrow">&rarr;</span>
+              <span>Sub-Agent (<code>${esc(it.repo || 'none')}</code>)</span>
+              ${a && a.file ? `<span class="flow-arrow">&rarr;</span><span><code>${esc(a.file)}${a.line ? ':' + a.line : ''}</code></span>` : ''}
+            </div>
+
+            ${a ? `
+              <div class="analysis-grid">
+                <div class="box">
+                  <h4>Root Cause</h4>
+                  <p>${esc(a.root_cause)}</p>
+                </div>
+                <div class="box">
+                  <h4>Suggested Fix</h4>
+                  <p>${esc(a.suggested_fix)}</p>
+                </div>
+              </div>
+              ${(a.code_before || a.code_after) ? `
+                <div class="analysis-grid">
+                  <div>
+                    <div class="meta-line" style="margin-bottom:4px;color:#fca5a5">- Code Before (${esc(a.file)}:${a.line || '?'})</div>
+                    <pre class="before">${esc(a.code_before)}</pre>
+                  </div>
+                  <div>
+                    <div class="meta-line" style="margin-bottom:4px;color:#86efac">+ Code After (Recommended Fix)</div>
+                    <pre class="after">${esc(a.code_after)}</pre>
+                  </div>
+                </div>
+              ` : ''}
+            ` : `<div class="box"><p style="color:var(--amber)">${esc(it.failure || 'Analysis pending...')}</p></div>`}
+
+            <details>
+              <summary>View compacted stack trace sent to sub-agent</summary>
+              <pre style="margin-top:8px">${esc(it.compacted_text)}</pre>
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRuns(runs) {
+      const tb = document.getElementById('runs-tbody');
+      if (!runs.length) {
+        tb.innerHTML = '<tr><td colspan="8" class="empty">No scans executed yet.</td></tr>';
+        return;
+      }
+      tb.innerHTML = runs.map(r => `
+        <tr>
+          <td>#${r.id}</td>
+          <td><span class="badge route">${esc(r.trigger_type)}</span></td>
+          <td style="font-family:var(--mono);font-size:12px">${esc(r.started_at)}</td>
+          <td>${r.pods_scanned}</td>
+          <td>${r.log_lines_parsed}</td>
+          <td>${r.errors_found}</td>
+          <td>${r.analyses_completed}</td>
+          <td>${r.status === 'ok' ? '<span style="color:var(--green)">OK</span>' : `<span style="color:var(--red)">${esc(r.error_message || 'error')}</span>`}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function triggerScan() {
+      const btn = document.getElementById('scan-btn');
+      btn.disabled = true;
+      btn.textContent = 'Scanning & Analyzing...';
+      try {
+        await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Scan & Analyze Now';
+      }
+    }
+
+    async function toggleCron() {
+      await fetch('/api/scheduler/toggle', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: !cronEnabled }),
+      });
+      await refreshAll();
+    }
+
+    async function resolveIncident(id) {
+      await fetch(`/api/incidents/${id}/resolve`, { method: 'POST' });
+      await refreshAll();
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById('chat-input');
+      const btn = document.getElementById('chat-btn');
+      const out = document.getElementById('chat-output');
+      const q = inp.value.trim();
+      if (!q) return;
+      btn.disabled = true;
+      btn.textContent = 'Thinking...';
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ question: q }),
+        }).then(r => r.json());
+        out.innerHTML = `
+          <div class="box" style="margin-bottom:10px">
+            <div class="meta-line" style="color:var(--accent);margin-bottom:6px">
+              Routed to: ${(res.route.repos || []).join(', ') || 'none'} | method: ${esc(res.route.method)} | ${esc(res.route.reason)}
+            </div>
+            <pre style="background:transparent;border:none;padding:0;font-family:var(--sans);font-size:13px">${esc(res.answer)}</pre>
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ask';
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

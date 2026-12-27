@@ -1,0 +1,16 @@
+repos:
+  - name: order-service
+    url: https://github.com/Nitheskumars/order-service.git
+    branch: main
+    description: >
+      Spring Boot order management: checkout saga, pricing engine and discounts, tax jurisdictions,
+      inventory allocation and stock reservation, multi-warehouse sourcing, 3D bin-packing and carrier
+      shipping rates, demand forecasting, B2B purchase orders and credit terms, reverse logistics returns,
+      SHA-256 order audit ledger.
+  - name: payment-service
+    url: https://github.com/Nitheskumars/payment-service.git
+    branch: main
+    description: >
+      Spring Boot payments: fraud risk scoring, smart acquirer routing with circuit breaker, double-entry
+      ledger with hash chain, escrow settlement, subscription billing and dunning, disputes and chargebacks,
+      webhook HMAC signing, payment status state machine.

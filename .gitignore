@@ -1,0 +1,19 @@
+# Microservices (kept in separate repositories)
+order-service/
+payment-service/
+
+# Local scratch / temporary files
+temp_user_prompt.txt
+
+# Python / Master-Agent runtime & secrets
+master-agent/.env
+master-agent/.venv/
+master-agent/data/
+master-agent/__pycache__/
+master-agent/.pytest_cache/
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+*.pyo
+*.db
+*.log
